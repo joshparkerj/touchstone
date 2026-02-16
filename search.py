@@ -1,8 +1,10 @@
 from re import sub
 from urllib.parse import quote, unquote
 from html.parser import HTMLParser
+from json import loads
 
 from fetch import fetch
+from pageviews import pageviews
 # here we will search for a term using wikipedia's search api
 
 class CategorySearchResultParser(HTMLParser):
@@ -10,6 +12,7 @@ class CategorySearchResultParser(HTMLParser):
         self.in_result = False
         self.in_link = False
         self.result_data = ''
+        self.category_url = ''
         super().__init__()
 
     def handle_starttag(self, tag, attrs):
@@ -32,7 +35,10 @@ class CategorySearchResultParser(HTMLParser):
             'title' in [name for (name, _) in attrs]
         ):
             self.in_link = True
-            return
+            self.category_url = next(
+                value for (name, value) in attrs
+                if name == 'href'
+            )
 
     def handle_data(self, data):
         if self.in_result and self.in_link:
@@ -42,6 +48,14 @@ class CategorySearchResultParser(HTMLParser):
     def handle_endtag(self, tag):
         if self.in_result and self.in_link and tag == 'a':
             print(self.result_data)
+            # print(f'    ({self.category_url})')
+            pageviews_json = pageviews(sub(r'^/wiki/', '', self.category_url))
+            # print(pageviews_json)
+            # print(type(pageviews_json))
+            pageviews_dict = loads(pageviews_json)
+            view_count = sum(item['views'] for item in pageviews_dict['items'])
+            # print(pageviews_views)
+            print(f'    View Count: {view_count}')
             self.in_result = False
             self.in_link = False
             self.result_data = ''
